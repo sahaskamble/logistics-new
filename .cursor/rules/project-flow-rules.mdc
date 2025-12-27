@@ -1,0 +1,410 @@
+---
+
+# 📏 Cursor Rules — Next.js + PocketBase Architecture
+
+## 🔒 Core Architecture Rules (MANDATORY)
+
+### 1️⃣ Page & Layout Components
+
+* **All `page.tsx / page.jsx` files MUST be Server Components**
+* **Do NOT use `"use client"` in any `page` or `layout` file**
+* Pages are responsible ONLY for:
+
+  * Data fetching
+  * Authorization checks
+  * Passing data to child components
+
+❌ Never:
+
+* Use `useState`, `useEffect`, or client hooks in pages
+* Call PocketBase directly in pages if data is reused elsewhere
+
+---
+
+### 2️⃣ Client Components
+
+* Client components MUST:
+
+  * Live inside `components/` or route-specific component folders
+  * Receive data **only via props**
+  * Handle UI state only (modals, dropdowns, forms, toggles)
+
+❌ Client components MUST NOT:
+
+* Import PocketBase SDK
+* Import `pbServer`, `pbClient`
+* Perform data fetching or mutations
+* Access cookies or auth state directly
+
+---
+
+### 3️⃣ PocketBase Usage (STRICT)
+
+* PocketBase SDK usage is allowed **ONLY** in:
+
+  * `src/lib/actions/**`
+  * `src/app/api/**`
+  * Server-only helpers
+
+❌ PocketBase MUST NEVER be:
+
+* Imported into client components
+* Used inside hooks that run on the client
+* Exposed directly to the browser
+
+---
+
+### 4️⃣ Data Fetching Rules
+
+* All data fetching MUST happen in:
+
+  * Server Components (`page.tsx`)
+  * Server Actions (`src/lib/actions/**`)
+  * API routes (`src/app/api/**`)
+
+✅ Preferred flow:
+
+```
+page (server)
+ └── calls server action
+     └── fetches from PocketBase
+         └── returns data
+             └── passed as props to client component
+```
+
+❌ Forbidden:
+
+```
+client component → PocketBase SDK
+```
+
+---
+
+### 5️⃣ Data Mutation Rules (Create / Update / Delete)
+
+* All mutations MUST be done via:
+
+  * Server Actions (`"use server"`)
+  * OR API routes (if triggered from client events)
+
+❌ Client components MUST NOT:
+
+* Mutate data directly
+* Call PocketBase SDK
+* Construct raw filter strings
+
+---
+
+### 6️⃣ Server Actions Rules
+
+* Server Actions MUST:
+
+  * Live in `src/lib/actions/**`
+  * Be the **single source of truth** for business logic
+  * Enforce RBAC internally
+  * Never trust client input blindly
+
+* Server Actions SHOULD:
+
+  * Accept structured arguments (`filters`, `pagination`)
+  * Build PocketBase queries internally
+  * Align queries with DB indexes
+
+---
+
+### 7️⃣ Auth & RBAC Rules
+
+* Auth state MUST be loaded server-side only
+
+* Client components MUST NOT:
+
+  * Read cookies
+  * Read auth state
+  * Make authorization decisions
+
+* RBAC logic MUST live in:
+
+  * `src/lib/auth/**`
+  * Server Actions only
+
+---
+
+### 8️⃣ State Management Rules
+
+* UI state → Client components (`useState`)
+* Server state → Server Components + Actions
+
+❌ Do NOT:
+
+* Fetch data inside `useEffect`
+* Sync server data into client state unnecessarily
+
+---
+
+### 9️⃣ API Route Usage Rules
+
+* Use API routes ONLY when:
+
+  * Mutation is triggered by client events
+  * File uploads are involved
+  * Webhooks or external callbacks are needed
+
+* API routes MUST:
+
+  * Call centralized actions or PB helpers
+  * NOT duplicate business logic
+
+---
+
+### 🔟 Folder Responsibility Rules
+
+```
+src/
+ ├── app/
+ │   ├── api/              → external access, webhooks, mutations
+ │   ├── customer/
+ │   │   ├── page.tsx      → server only
+ │   │   └── components/   → client UI only
+ │
+ ├── lib/
+ │   ├── actions/          → ALL business logic
+ │   ├── auth/             → auth + RBAC
+ │   ├── pocketbase.ts     → PB initialization (server only)
+ │
+ ├── components/           → shared client components
+```
+
+---
+
+## 🚫 Hard Bans (Cursor MUST enforce)
+
+Cursor MUST NOT:
+
+* Suggest `"use client"` in page files
+* Suggest importing PocketBase in client components
+* Suggest fetching data in `useEffect`
+* Suggest exposing PocketBase directly to the browser
+* Suggest bypassing server actions for mutations
+
+---
+
+## ✅ Preferred Patterns (Cursor SHOULD suggest)
+
+* Server Components fetching data
+* Server Actions for mutations
+* Passing data via props
+* Centralized RBAC checks
+* Index-aligned queries
+* Stateless client components
+
+---
+
+## 🧠 Design Philosophy (for Cursor)
+
+> Treat the frontend as **untrusted**
+>
+> Treat the server as **the source of truth**
+>
+> Treat PocketBase as **server-only infrastructure**
+
+---
+
+## 🧪 Example Cursor Enforcement
+
+**Bad (Cursor should reject):**
+
+```js
+"use client";
+import PocketBase from "pocketbase";
+```
+
+**Good (Cursor should suggest):**
+
+```js
+// page.tsx (server)
+const data = await getCfsOrders();
+return <OrdersTable data={data} />;
+```
+
+---
+
+## ✅ Result
+
+With these rules:
+
+* Your app stays secure
+* Your architecture stays clean
+* Refactors stay easy
+* RBAC stays centralized
+* PocketBase never leaks to the client
+
+## ✍️ Human-Written Comment Rule (MANDATORY)
+
+### Goal
+
+Comments must read like they were written by a **real developer explaining intent**,
+not by a documentation generator or AI.
+
+---
+
+## ✅ How comments SHOULD sound
+
+Comments should:
+
+* Explain **why**, not what
+* Use natural developer language
+* Reference real constraints, trade-offs, or bugs
+* Be short and opinionated
+* Feel like notes to another teammate (or future self)
+
+### ✅ Good examples (human)
+
+```js
+// Customers should only ever see their own orders.
+// We enforce this here instead of trusting the UI.
+```
+
+```js
+// PB autoCancellation causes race conditions in server actions.
+// Always keep it disabled on the server.
+```
+
+```js
+// We use getList(1,1) here because we only need totalItems.
+// Fetching all records would kill dashboard performance later.
+```
+
+```js
+// This looks redundant, but PB auth must be loaded
+// explicitly in every server action.
+```
+
+---
+
+## ❌ How comments should NOT sound
+
+Avoid:
+
+* Generic explanations
+* Restating the code
+* Over-formal or tutorial tone
+* Obvious comments
+* AI-style phrasing
+
+### ❌ Bad examples (machine-like)
+
+```js
+// This function fetches orders from the database
+```
+
+```js
+// Check if user is authorized
+```
+
+```js
+// Loop through items
+```
+
+```js
+// Handle error
+```
+
+Cursor MUST NOT generate comments like these.
+
+---
+
+## 🧠 Comment intent rules
+
+* Comments must answer at least one of:
+
+  * Why is this done here?
+  * What problem does this avoid?
+  * What breaks if this is changed?
+  * What assumption are we making?
+
+If none apply → **no comment is needed**
+
+---
+
+## 🚫 Where comments are forbidden
+
+Cursor MUST NOT add comments to:
+
+* Obvious JSX markup
+* Simple variable assignments
+* Standard imports
+* Pure UI components with no logic
+
+Example (❌ no comments needed):
+
+```jsx
+return <Button>Submit</Button>;
+```
+
+---
+
+## ✅ Where comments are encouraged
+
+* Server Actions
+* RBAC checks
+* Auth loading
+* Query filters
+* Index-dependent logic
+* Non-obvious conditionals
+* Workarounds / edge cases
+
+---
+
+## 🔧 Cursor Auto-Fix (Comments)
+
+### ❌ Input
+
+```js
+// Fetch orders
+```
+
+### ✅ Cursor should suggest
+
+```js
+// Orders are fetched server-side to avoid leaking PB to the client
+```
+
+---
+
+### ❌ Input
+
+```js
+// Check role
+```
+
+### ✅ Cursor should suggest
+
+```js
+// RBAC is enforced here so client components stay dumb and safe
+```
+
+---
+
+## 🧠 Tone Guide (Cursor MUST follow)
+
+Comments should sound like they were written by:
+
+* A mid-to-senior engineer
+* Who understands the system
+* Who expects someone else to read this later
+* Who has been bitten by bugs before 😄
+
+Not like:
+
+* Documentation
+* Tutorials
+* API references
+* AI explanations
+
+---
+
+## 📌 Final Rule Summary
+
+> **If a comment doesn’t add context, intent, or a warning — don’t write it.**
+> **When writing a comment, write it like you’re explaining a decision to a teammate.**
+---

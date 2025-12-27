@@ -1,0 +1,5 @@
+PB_URL=https://api.linkmylogistics.com
+NEXT_PUBLIC_PB_URL=https://api.linkmylogistics.com
+MAILERSEND_API_TOKEN=mlsn.52196850aa07c76b3fa5bb43534ec0e8c5026eeef72508b963fe846015774e57
+MAILERSEND_FROM_EMAIL=support@linkmylogistics.com
+MAILERSEND_FROM_NAME=Link My Logistics
